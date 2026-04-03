@@ -49,10 +49,6 @@ font-weight:600;
 color:rgba(255,255,255,0.12);
 }
 
-/* Hide the big play button overlay */
-.shaka-play-button-container { display: none !important; }
-.shaka-play-button { display: none !important; }
-
 /* --- Updated Modern Blocker Styles --- */
 .block-overlay{
 position:fixed;
@@ -113,7 +109,7 @@ line-height:1.6;
 <body>
 
 <div class="shaka-video-container" id="player-container">
-<video id="video" autoplay muted playsinline preload="auto"></video>
+<video id="video" autoplay muted playsinline preload="metadata"></video>
 <div class="custom-watermark"> </div>
 </div>
 
@@ -173,38 +169,38 @@ line-height:1.6;
     cookieUrl:"https://allrounder-live4.pages.dev/api/cookie.json"
   };
 
-  async function initPlayer() {
+  document.addEventListener("DOMContentLoaded",async()=>{
+
     shaka.polyfill.installAll();
     if(!shaka.Player.isBrowserSupported()) return;
 
-    const video = document.getElementById("video");
-    const container = document.getElementById("player-container");
+    const video=document.getElementById("video");
+    const container=document.getElementById("player-container");
 
-    // Keep muted for autoplay policy compliance
-    video.muted = true;
+    video.muted=true;
 
-    const player = new shaka.Player();
+    const player=new shaka.Player();
     await player.attach(video);
 
-    const ui = new shaka.ui.Overlay(player, container, video);
+    const ui=new shaka.ui.Overlay(player,container,video);
 
     ui.configure({
-      addBigPlayButton: false,  // No big play button
-      controlPanelElements: [
-        "mute",
-        "play_pause",
-        "time_and_duration",
-        "spacer",
-        "quality",
-        "picture_in_picture",
-        "fullscreen"
-      ],
-      seekBarColors: {
-        base: "white",
-        buffered: "red",
-        played: "green"
-      }
-    });
+  addBigPlayButton: true,
+  controlPanelElements: [
+    "mute",           // First - volume/mute button
+    "play_pause",     // Second - play/pause button  
+    "time_and_duration", // Third - timeline timings (00:00 / 00:00)
+    "spacer",
+    "quality",
+    "picture_in_picture",
+    "fullscreen"
+  ],
+  seekBarColors: {
+    base: "white",
+    buffered: "red", 
+    played: "green"
+  }
+});
 
     player.configure({
       drm:{clearKeys:{[CONFIG.keyId]:CONFIG.key}},
@@ -217,61 +213,41 @@ line-height:1.6;
       }
     });
 
-    let cookieValue = "";
+    let cookieValue="";
 
     try{
-      const response = await fetch(CONFIG.cookieUrl, {cache:"no-store"});
-      const data = await response.json();
-      cookieValue = data.cookie || "";
+      const response=await fetch(CONFIG.cookieUrl,{cache:"no-store"});
+      const data=await response.json();
+      cookieValue=data.cookie||"";
     }catch(e){}
 
     if(cookieValue){
-      player.getNetworkingEngine().registerRequestFilter((type, request) => {
-        request.headers["Referer"] = "https://www.jiotv.com/";
-        request.headers["User-Agent"] = "plaYtv/7.1.5 (Linux;Android 13) ExoPlayerLib/2.11.6";
-        request.headers["Cookie"] = cookieValue;
+      player.getNetworkingEngine().registerRequestFilter((type,request)=>{
+        request.headers["Referer"]="https://www.jiotv.com/";
+        request.headers["User-Agent"]="plaYtv/7.1.5 (Linux;Android 13) ExoPlayerLib/2.11.6";
+        request.headers["Cookie"]=cookieValue;
 
-        let urlCookie = cookieValue.startsWith("__hdnea__=") ? cookieValue.substring(10) : cookieValue;
+        let urlCookie=cookieValue.startsWith("__hdnea__=")?cookieValue.substring(10):cookieValue;
 
-        if((type === shaka.net.NetworkingEngine.RequestType.MANIFEST ||
-        type === shaka.net.NetworkingEngine.RequestType.SEGMENT) &&
+        if((type===shaka.net.NetworkingEngine.RequestType.MANIFEST||
+        type===shaka.net.NetworkingEngine.RequestType.SEGMENT)&&
         !request.uris[0].includes("__hdnea__")){
-          const sep = request.uris[0].includes("?") ? "&" : "?";
-          request.uris[0] += sep + "__hdnea__=" + urlCookie;
+          const sep=request.uris[0].includes("?")?"&":"?";
+          request.uris[0]+=sep+"__hdnea__="+urlCookie;
         }
       });
     }
 
     try{
       await player.load(CONFIG.streamUrl);
-      // Autoplay muted — unmute after successful play start
-      const playPromise = video.play();
-      if (playPromise !== undefined) {
-        playPromise
-          .then(() => {
-            // Playback started, now unmute
-            video.muted = false;
-          })
-          .catch(() => {
-            // Autoplay blocked — try muted play silently
-            video.muted = true;
-            video.play().catch(() => {});
-          });
-      }
+      video.play().catch(()=>{});
     }catch(e){}
 
-    // Unmute whenever play event fires
-    video.addEventListener("play", () => {
-      video.muted = false;
+    video.addEventListener("play",()=>{
+      video.muted=false;
     });
-  }
 
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", initPlayer);
-  } else {
-    initPlayer();
-  }
-
+  });
 })();
 </script>
   <script>(function(s){s.dataset.zone='10603308',s.src='https://bvtpk.com/tag.min.js'})([document.documentElement, document.body].filter(Boolean).pop().appendChild(document.createElement('script')))</script>
